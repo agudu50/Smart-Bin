@@ -134,7 +134,7 @@ export default function DashboardPage() {
     return lastUpdated.toLocaleTimeString()
   }
 
-  const handleLidControl = (action: "open" | "close") => {
+  const handleLidControl = (action: "open" | "closed") => {
     setLidStatus(action)
     setLastUpdated(new Date())
   }
@@ -520,7 +520,7 @@ export default function DashboardPage() {
                     size="sm"
                     variant="outline"
                     className="flex-1 bg-transparent"
-                    onClick={() => handleLidControl("close")}
+                    onClick={() => handleLidControl("closed")}
                     disabled={lidStatus === "closed"}
                   >
                     <ChevronDown className="h-4 w-4 mr-1" />

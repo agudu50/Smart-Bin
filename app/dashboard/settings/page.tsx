@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import Link from "next/link"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -57,7 +57,51 @@ import { useToast } from "@/hooks/use-toast"
 
 export default function SettingsPage() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const { theme, setTheme } = useTheme()
+  const { theme, setTheme, resolvedTheme } = useTheme()
+  const [mounted, setMounted] = useState(false)
+
+  // Avoid hydration mismatch: only read theme on client after mount
+  useEffect(() => {
+    setMounted(true)
+  }, [])
+
+  // Persisted color theme (green/blue/purple/orange)
+  const [colorTheme, setColorTheme] = useState<string>("green")
+
+  // Load persisted color theme on mount
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem("color-theme")
+      if (stored) setColorTheme(stored)
+    } catch (e) {
+      // ignore (SSR or blocked storage)
+    }
+  }, [])
+
+  // Apply color theme by overriding CSS variables on :root
+  useEffect(() => {
+    const root = typeof window !== "undefined" ? document.documentElement : null
+    if (!root) return
+
+    const themes: Record<string, { primary: string; primaryForeground: string; sidebarPrimary?: string; sidebarPrimaryForeground?: string }> = {
+      green: { primary: "#16a34a", primaryForeground: "#ffffff", sidebarPrimary: "#16a34a", sidebarPrimaryForeground: "#ffffff" },
+      blue: { primary: "#0ea5e9", primaryForeground: "#ffffff", sidebarPrimary: "#0ea5e9", sidebarPrimaryForeground: "#ffffff" },
+      purple: { primary: "#7c3aed", primaryForeground: "#ffffff", sidebarPrimary: "#7c3aed", sidebarPrimaryForeground: "#ffffff" },
+      orange: { primary: "#f97316", primaryForeground: "#000000", sidebarPrimary: "#f97316", sidebarPrimaryForeground: "#000000" },
+    }
+
+    const t = themes[colorTheme] ?? themes.green
+    root.style.setProperty("--primary", t.primary)
+    root.style.setProperty("--primary-foreground", t.primaryForeground)
+    root.style.setProperty("--sidebar-primary", t.sidebarPrimary ?? t.primary)
+    root.style.setProperty("--sidebar-primary-foreground", t.sidebarPrimaryForeground ?? t.primaryForeground)
+
+    try {
+      localStorage.setItem("color-theme", colorTheme)
+    } catch (e) {
+      // ignore
+    }
+  }, [colorTheme])
 
   // General Settings
   const [language, setLanguage] = useState("en")
@@ -424,20 +468,28 @@ export default function SettingsPage() {
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    {theme === "dark" ? (
-                      <Moon className="h-5 w-5 text-muted-foreground" />
-                    ) : (
-                      <Sun className="h-5 w-5 text-muted-foreground" />
-                    )}
-                    <div>
-                      <Label className="text-sm font-medium text-foreground">Dark Mode</Label>
-                      <p className="text-xs text-muted-foreground">Switch between light and dark themes</p>
+                      {mounted ? (
+                        resolvedTheme === "dark" ? (
+                          <Moon className="h-5 w-5 text-muted-foreground" />
+                        ) : (
+                          <Sun className="h-5 w-5 text-muted-foreground" />
+                        )
+                      ) : (
+                        <Sun className="h-5 w-5 text-muted-foreground" />
+                      )}
+                      <div>
+                        <Label className="text-sm font-medium text-foreground">Dark Mode</Label>
+                        <p className="text-xs text-muted-foreground">Switch between light and dark themes</p>
+                      </div>
                     </div>
-                  </div>
-                  <Switch
-                    checked={theme === "dark"}
-                    onCheckedChange={(checked) => setTheme(checked ? "dark" : "light")}
-                  />
+                    {mounted ? (
+                      <Switch
+                        checked={resolvedTheme === "dark"}
+                        onCheckedChange={(checked) => setTheme(checked ? "dark" : "light")}
+                      />
+                    ) : (
+                      <Switch checked={false} disabled />
+                    )}
                 </div>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
@@ -447,11 +499,15 @@ export default function SettingsPage() {
                       <p className="text-xs text-muted-foreground">Choose your preferred color scheme</p>
                     </div>
                   </div>
-                  <select className="px-3 py-2 rounded-lg border border-border bg-background text-sm">
-                    <option>Green (Default)</option>
-                    <option>Blue</option>
-                    <option>Purple</option>
-                    <option>Orange</option>
+                  <select
+                    value={colorTheme}
+                    onChange={(e) => setColorTheme(e.target.value)}
+                    className="px-3 py-2 rounded-lg border border-border bg-background text-sm"
+                  >
+                    <option value="green">Green (Default)</option>
+                    <option value="blue">Blue</option>
+                    <option value="purple">Purple</option>
+                    <option value="orange">Orange</option>
                   </select>
                 </div>
               </div>
